@@ -136,7 +136,7 @@
   (function(){
     try{
       if("scrollRestoration" in history) history.scrollRestoration="manual";
-      if(location.hash){
+      if(location.hash && location.hash!=="#calculator"){
         history.replaceState(null,"",location.pathname + location.search);
       }
       document.documentElement.scrollTop=0;
