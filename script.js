@@ -10,7 +10,7 @@
     if("scrollRestoration" in history) history.scrollRestoration="manual";
   }catch(error){}
 
-  let initialTopLock=true;
+  let initialTopLock=location.hash!=="#calculator";
   const forceInitialTop=()=>{
     if(!initialTopLock) return;
     document.documentElement.scrollTop=0;
@@ -2034,19 +2034,6 @@
     document.body.classList.remove("entry-consent-open");
   }
 
-  function syncQuizConsentFromEntry(forceAccepted=null){
-    const quizConsent=document.getElementById("privacyConsent");
-    const row=document.getElementById("quizConsentRow");
-    if(!quizConsent) return;
-
-    const accepted=forceAccepted===null
-      ? readEntryConsent()==="accepted"
-      : Boolean(forceAccepted);
-
-    quizConsent.checked=accepted;
-    if(row) row.classList.remove("is-error");
-  }
-
   /* Yandex Metrica 112523982. Load only after analytics consent. */
   const EVENTMAKS_METRIKA_ID=112523982;
 
@@ -2056,6 +2043,7 @@
 
     try{
       window.ym(EVENTMAKS_METRIKA_ID,"reachGoal",target,params);
+      window.eventmaksSiteGoal?.(target,params);
       return true;
     }catch(error){
       return false;
@@ -2082,9 +2070,10 @@
     window.ym(EVENTMAKS_METRIKA_ID,"init",{
       ssr:true,
       clickmap:true,
-      trackLinks:true,
+      trackLinks:false,
       accurateTrackBounce:true
     });
+    window.eventmaksStartAnalytics?.();
   }
 
   if(readEntryConsent()==="accepted") loadYandexMetrika();
@@ -2094,8 +2083,7 @@
 
     if(stored!=="accepted" && stored!=="declined"){
       window.setTimeout(openEntryConsent,260);
-    }else{
-      syncQuizConsentFromEntry();
+    
     }
 
     let entryConsentActionLocked=false;
@@ -2105,7 +2093,7 @@
       entryConsentActionLocked=true;
 
       writeEntryConsent(accepted ? "accepted" : "declined");
-      syncQuizConsentFromEntry(accepted);
+
       if(accepted) loadYandexMetrika();
       closeEntryConsent();
 
