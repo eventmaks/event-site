@@ -1,5 +1,8 @@
 name: EVENTMAKS SEO
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/eventmaks.yml']
   workflow_dispatch:
   schedule:
     - cron: '17 6 * * 2'
@@ -10,6 +13,7 @@ permissions:
 concurrency: eventmaks-seo
 jobs:
   article:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[start-seo]')
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
