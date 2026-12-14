@@ -2,7 +2,8 @@ import os,json,re,hashlib,urllib.request,xml.etree.ElementTree as ET
 from pathlib import Path
 from html import escape as h
 def post(url,key,data):
-    req=urllib.request.Request(url,json.dumps(data).encode(),{'Authorization':'Bearer '+os.environ[key],'Content-Type':'application/json','Accept':'application/json'})
+    scheme='Api-Key ' if key=='WORDSTAT_API_KEY' else 'Bearer '
+    req=urllib.request.Request(url,json.dumps(data).encode(),{'Authorization':scheme+os.environ[key].strip(),'Content-Type':'application/json','Accept':'application/json'})
     with urllib.request.urlopen(req,timeout=80) as r:
         return json.load(r)
 def first_article(query):
@@ -33,7 +34,10 @@ def run():
     if not old and folder.exists(): raise ValueError('Папка journal уже занята')
     seeds=['координатор свадьбы','организация корпоратива','организация юбилея','организация свадьбы','организация дня рождения']
     queries={}
-    wordstat=bool(os.getenv('WORDSTAT_TOKEN'))
+    folder_id=os.getenv('YC_FOLDER_ID','').strip()
+    wordstat=bool(os.getenv('WORDSTAT_API_KEY','').strip() and folder_id)
+    if not wordstat:
+        print('::notice::Для статистики Москвы задайте WORDSTAT_API_KEY и YC_FOLDER_ID. Используется редакционная тема.')
     if not wordstat:
         themes=[
             'что делает координатор в день свадьбы',
@@ -51,10 +55,12 @@ def run():
         queries={q:len(themes)-i for i,q in enumerate(themes) if q not in [x['query'] for x in old]}
     for i in range(len(seeds) if wordstat else 0):
         seed=seeds[(len(old)+i)%len(seeds)]
-        rows=post('https://api.wordstat.yandex.net/v1/topRequests','WORDSTAT_TOKEN',{'phrase':seed,'regions':[213]})['topRequests']
+        rows=post('https://searchapi.api.cloud.yandex.net/v2/wordstat/topRequests',
+                  'WORDSTAT_API_KEY',{'phrase':seed,'regions':['213'],'numPhrases':'50',
+                                    'folderId':folder_id})['results']
         for row in rows:
             q=row['phrase'].lower().strip()
-            if re.fullmatch('[а-яё 0-9-]{8,90}',q) and not re.search('ваканс|резюме|обучен|курс|работа|скачать|бесплат|своими руками|зарплат|реферат',q) and q not in [x['query'] for x in old]:
+            if int(row['count'])>0 and re.fullmatch('[а-яё 0-9-]{8,90}',q) and not re.search('ваканс|резюме|обучен|курс|работа|скачать|бесплат|своими руками|зарплат|реферат',q) and q not in [x['query'] for x in old]:
                 queries[q]=int(row['count'])
         if queries: break
     if not queries: raise ValueError('Нужны новые направления')
@@ -108,6 +114,6 @@ def run():
     ET.fromstring(xml)
     sm.write_text(xml)
     hist.write_text(json.dumps(old,ensure_ascii=False,indent=2))
-    source=f"Вордстат, Москва за 30 дней — {q} ({queries[q]} запросов с фразой)." if wordstat else f"Редакционная тема без статистики Вордстата — {q}."
+    source=f"Вордстат, Москва за 30 дней по данным API — {q} ({queries[q]} запросов с фразой)." if wordstat else f"Редакционная тема без статистики Вордстата — {q}."
     Path('/tmp/seo-review.md').write_text(source+" Проверьте факты и соответствие услугам. После слияния в main материал попадёт на сайт.\n\n"+re.sub('<[^>]+>','\n',title+'\n'+body))
 if __name__=='__main__': run()
