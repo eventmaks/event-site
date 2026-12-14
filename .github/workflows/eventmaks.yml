@@ -8,11 +8,10 @@ on:
     - cron: '17 6 * * 2'
 permissions:
   contents: write
-  models: read
-  pull-requests: write
+  pull-requests: read
 concurrency: eventmaks-seo
 jobs:
-  article:
+  wordstat:
     if: github.event_name != 'push' || contains(github.event.head_commit.message, '[start-seo]')
     runs-on: ubuntu-latest
     timeout-minutes: 8
@@ -26,26 +25,23 @@ jobs:
         run: |
           count=$(gh pr list --state open --search 'EVENTMAKS-SEO in:title' --json number --jq length)
           echo "pending=$count" >> "$GITHUB_ENV"
-      - name: Prepare new article
+      - name: Collect Moscow queries
         if: env.pending == '0'
         env:
           WORDSTAT_API_KEY: ${{ secrets.WORDSTAT_API_KEY }}
           YC_FOLDER_ID: ${{ secrets.YC_FOLDER_ID }}
-          GH_TOKEN: ${{ github.token }}
-          MODEL: ${{ vars.SEO_MODEL }}
-        run: python3 .github/seo.py
-      - name: Submit for review
+        run: python3 .github/seo.py collect
+      - name: Save editorial report outside main
         if: env.pending == '0'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          branch="seo/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          git switch -c "$branch"
-          git add index.html sitemap.xml journal .github/topics.json
-          git -c user.name=eventmaks-bot -c user.email=github-actions[bot]@users.noreply.github.com commit -m 'Добавить статью в журнал EVENT MAKS'
-          git push origin "$branch"
-          gh pr create --head "$branch" --base main --title "EVENTMAKS-SEO · Статья на проверку" --body-file /tmp/seo-review.md || {
-            echo "Черновик доступен по ссылке https://github.com/${GITHUB_REPOSITORY}/compare/main...$branch" >> "$GITHUB_STEP_SUMMARY"
-            echo "::warning::Создайте запрос на проверку по ссылке в отчёте запуска."
-          }
+          if git ls-remote --exit-code origin refs/heads/seo-data/latest >/dev/null; then
+            git fetch --depth=1 origin refs/heads/seo-data/latest
+            git switch -c seo-data/latest FETCH_HEAD
+          else
+            git switch --orphan seo-data/latest
+          fi
+          cp /tmp/wordstat.json wordstat.json
+          git add wordstat.json
+          git -c user.name=eventmaks-bot -c user.email=github-actions[bot]@users.noreply.github.com commit -m 'Обновить статистику запросов по Москве'
+          git push origin HEAD:refs/heads/seo-data/latest
