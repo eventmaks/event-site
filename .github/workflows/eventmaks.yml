@@ -29,7 +29,8 @@ jobs:
       - name: Prepare new article
         if: env.pending == '0'
         env:
-          WORDSTAT_TOKEN: ${{ secrets.WORDSTAT_TOKEN }}
+          WORDSTAT_API_KEY: ${{ secrets.WORDSTAT_API_KEY }}
+          YC_FOLDER_ID: ${{ secrets.YC_FOLDER_ID }}
           GH_TOKEN: ${{ github.token }}
           MODEL: ${{ vars.SEO_MODEL }}
         run: python3 .github/seo.py
