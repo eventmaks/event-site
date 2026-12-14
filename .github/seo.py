@@ -68,7 +68,7 @@ def run(mode):
 <title>{name} — EVENT MAKS</title><link rel="canonical" href="{url}"><meta name="description" content="{desc}">
 <style>body{{margin:0 auto;padding:32px 6vw 80px;max-width:740px;background:#faf5ec;color:#48222d;font:18px/1.65 system-ui}}a{{color:inherit;text-underline-offset:4px}}h1,h2{{line-height:1.13;font-family:Georgia,serif;margin-top:1.5em}}h1{{font-size:clamp(34px,6vw,58px)}}li{{padding:8px 0}}footer{{border-top:1px solid;padding-top:24px;margin-top:48px}}</style>
 <nav><a href="/">EVENT MAKS</a>　/　<a href="/journal/">Журнал</a></nav>
-<main><h1>{name}</h1>{content}</main><footer>Максим Череповский · Москва<p><a href="/#calculator">Рассчитать стоимость мероприятия →</a></p></footer></html>""")
+<main><h1>{name}</h1>{content}</main><footer>Максим Череповский · Москва<p><a href="/#calculator">Рассчитать стоимость мероприятия →</a></p></footer><script src="/analytics.js?v=1"></script></html>""")
     render(slug,title,intro,body)
     render('index.html','Подготовка к мероприятию','Практические советы по организации свадеб, юбилеев и корпоративов в Москве.','<ul>'+''.join('<li><a href="'+x['slug']+'">'+h(x['title'])+'</a></li>' for x in reversed(old))+'</ul>')
     anchor='<a href="privacy.html">Политика обработки персональных данных</a>'
