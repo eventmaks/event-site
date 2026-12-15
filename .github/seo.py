@@ -36,19 +36,21 @@ def run(mode):
         if not folder_id or not os.environ['WORDSTAT_API_KEY'].strip():
             raise ValueError('Укажите YC_FOLDER_ID и WORDSTAT_API_KEY в GitHub Actions')
         queries={}
-        for i in range(len(seeds)):
-            seed=seeds[(len(old)+i)%len(seeds)]
+        groups={}
+        for seed in seeds:
+            group={}
             rows=post('https://searchapi.api.cloud.yandex.net/v2/wordstat/topRequests',
                       'WORDSTAT_API_KEY',{'phrase':seed,'regions':['213'],'numPhrases':'50',
                                         'folderId':folder_id})['results']
             for row in rows:
                 q=row['phrase'].lower().strip()
                 if int(row['count'])>0 and re.fullmatch('[а-яё 0-9-]{8,90}',q) and not re.search('ваканс|резюме|обучен|курс|работа|скачать|бесплат|своими руками|зарплат|реферат',q) and q not in [x['query'] for x in old]:
-                    queries[q]=int(row['count'])
-            if queries: break
+                    group[q]=int(row['count'])
+            groups[seed]=sorted(group,key=group.get,reverse=True)[:12]
+            queries.update({q:group[q] for q in groups[seed]})
         if not queries: raise ValueError('Нужны новые направления')
-        report=dict(date=datetime.datetime.now(datetime.timezone.utc).isoformat(),region=213,seed=seed,
-                    queries=dict(sorted(queries.items(),key=lambda x:-x[1])[:20]))
+        report=dict(date=datetime.datetime.now(datetime.timezone.utc).isoformat(),region=213,groups=groups,
+                    queries=dict(sorted(queries.items(),key=lambda x:-x[1])))
         Path('/tmp/wordstat.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
         print('Wordstat Moscow:',len(report['queries']),'queries')
         return
