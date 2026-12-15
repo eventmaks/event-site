@@ -6,6 +6,21 @@ def post(url,key,data):
     req=urllib.request.Request(url,json.dumps(data).encode(),{'Authorization':scheme+os.environ[key].strip(),'Content-Type':'application/json','Accept':'application/json'})
     with urllib.request.urlopen(req,timeout=80) as r:
         return json.load(r)
+def banner(topic, card=False, lazy=False):
+    cover=topic.get('cover')
+    if not cover:
+        return '<a href="'+h(topic['slug'])+'">'+h(topic['title'])+'</a>' if card else ''
+    name=cover['file']
+    if not re.fullmatch('[a-z0-9-]+[.]webp',name): raise ValueError('Имя обложки')
+    pos=cover.get('position')
+    if pos not in (None,0,50,100): raise ValueError('Позиция иллюстрации')
+    cls='poster' if pos is None else 'poster strip p'+str(pos)
+    image='<img '+('loading="lazy" ' if lazy else '')+'src="covers/'+name+'" alt="'+h(cover['alt'])+'">'
+    art=f'<span class="{cls}">{image}</span>'
+    if not card: return '<a href="#article" class="jump" aria-label="Читать статью">'+art+'</a>'
+    return '<a class="story" href="'+h(topic['slug'])+'">'+art+'<span class="caption">'+h(topic['title'])+'</span></a>'
+def cards(topics):
+    return '<div class="stories">'+''.join(banner(t,True,i>0) for i,t in enumerate(reversed(topics)))+'</div>'
 def run(mode):
     base='https://eventmaks.ru/'
     home=Path('index.html').read_text()
@@ -60,17 +75,20 @@ def run(mode):
     body+='<h2>Что проверить</h2><ul>'+''.join('<li>'+clean(p)+'</li>' for p in a['checklist'])+'</ul>'
     q=a['query']
     slug=hashlib.sha256(q.encode()).hexdigest()[:12]+'.html'
-    old.append(dict(query=q,title=a['title'],intro=a['intro'],slug=slug))
+    cover=a['cover']
+    if not (folder/'covers'/(slug[:-5]+'.webp')).is_file() or cover['file']!=slug[:-5]+'.webp' or 'position' in cover:
+        raise ValueError('Нужна отдельная обложка journal/covers/'+slug[:-5]+'.webp')
+    old.append(dict(query=q,title=a['title'],intro=a['intro'],slug=slug,cover=cover))
     folder.mkdir(exist_ok=True)
     def render(path,name,desc,content):
         url=base+'journal/'+('' if path=='index.html' else path)
         (folder/path).write_text(f"""<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{name} — EVENT MAKS</title><link rel="canonical" href="{url}"><meta name="description" content="{desc}">
-<style>body{{margin:0 auto;padding:32px 6vw 80px;max-width:740px;background:#faf5ec;color:#48222d;font:18px/1.65 system-ui}}a{{color:inherit;text-underline-offset:4px}}h1,h2{{line-height:1.13;font-family:Georgia,serif;margin-top:1.5em}}h1{{font-size:clamp(34px,6vw,58px)}}li{{padding:8px 0}}footer{{border-top:1px solid;padding-top:24px;margin-top:48px}}</style>
+<style>body{{margin:0 auto;padding:32px 6vw 80px;max-width:740px;background:#faf5ec;color:#48222d;font:18px/1.65 system-ui}}a{{color:inherit;text-underline-offset:4px}}h1,h2{{line-height:1.13;font-family:Georgia,serif;margin-top:1.5em}}h1{{font-size:clamp(34px,6vw,58px)}}li{{padding:8px 0}}footer{{border-top:1px solid;padding-top:24px;margin-top:48px}}</style><link rel="stylesheet" href="banners.css">
 <nav><a href="/">EVENT MAKS</a>　/　<a href="/journal/">Журнал</a></nav>
-<main><h1>{name}</h1>{content}</main><footer>Максим Череповский · Москва<p><a href="/#calculator">Рассчитать стоимость мероприятия →</a></p></footer><script src="/analytics.js?v=1"></script></html>""")
+<main>{banner(old[-1]) if path!='index.html' else ''}<h1 id="article">{name}</h1>{content}</main><footer>Максим Череповский · Москва<p><a href="/#calculator">Рассчитать стоимость мероприятия →</a></p></footer><script src="/analytics.js?v=1"></script></html>""")
     render(slug,title,intro,body)
-    render('index.html','Подготовка к мероприятию','Практические советы по организации свадеб, юбилеев и корпоративов в Москве.','<ul>'+''.join('<li><a href="'+x['slug']+'">'+h(x['title'])+'</a></li>' for x in reversed(old))+'</ul>')
+    render('index.html','Подготовка к мероприятию','Практические советы по организации свадеб, юбилеев и корпоративов в Москве.',cards(old))
     anchor='<a href="privacy.html">Политика обработки персональных данных</a>'
     if 'href="/journal/"' not in home:
         if home.count(anchor)!=1: raise ValueError('Проверьте подвал')
