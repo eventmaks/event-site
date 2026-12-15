@@ -19,6 +19,12 @@ def banner(topic, card=False, lazy=False):
     art=f'<span class="{cls}">{image}</span>'
     if not card: return '<a href="#article" class="jump" aria-label="Читать статью">'+art+'</a>'
     return '<a class="story" href="'+h(topic['slug'])+'">'+art+'<span class="caption">'+h(topic['title'])+'</span></a>'
+def related_service(q):
+    if 'координат' in q: return '<a href="/koordinaciya/">Координация мероприятия →</a>'
+    if 'свад' in q: return '<a href="/svadba/">Организация свадьбы →</a>'
+    if 'корпоратив' in q: return '<a href="/korporativ/">Организация корпоратива →</a>'
+    if 'юбиле' in q: return '<a href="/yubiley/">Организация юбилея →</a>'
+    return ''
 def cards(topics):
     return '<div class="stories">'+''.join(banner(t,True,i>0) for i,t in enumerate(reversed(topics)))+'</div>'
 def run(mode):
@@ -88,7 +94,7 @@ def run(mode):
 <title>{name} — EVENT MAKS</title><link rel="canonical" href="{url}"><meta name="description" content="{desc}">
 <style>body{{margin:0 auto;padding:32px 6vw 80px;max-width:740px;background:#faf5ec;color:#48222d;font:18px/1.65 system-ui}}a{{color:inherit;text-underline-offset:4px}}h1,h2{{line-height:1.13;font-family:Georgia,serif;margin-top:1.5em}}h1{{font-size:clamp(34px,6vw,58px)}}li{{padding:8px 0}}footer{{border-top:1px solid;padding-top:24px;margin-top:48px}}</style><link rel="stylesheet" href="banners.css">
 <nav><a href="/">EVENT MAKS</a>　/　<a href="/journal/">Журнал</a></nav>
-<main>{banner(old[-1]) if path!='index.html' else ''}<h1 id="article">{name}</h1>{content}</main><footer>Максим Череповский · Москва<p><a href="/#calculator">Рассчитать стоимость мероприятия →</a></p></footer><script src="/analytics.js?v=1"></script></html>""")
+<main>{banner(old[-1]) if path!='index.html' else ''}<h1 id="article">{name}</h1>{content}</main><footer>{related_service(q) if path!='index.html' else ''}<p>Максим Череповский · Москва</p><p><a href="/#calculator">Рассчитать стоимость мероприятия →</a></p></footer><script src="/analytics.js?v=1"></script></html>""")
     render(slug,title,intro,body)
     render('index.html','Подготовка к мероприятию','Практические советы по организации свадеб, юбилеев и корпоративов в Москве.',cards(old))
     anchor='<a href="privacy.html">Политика обработки персональных данных</a>'
